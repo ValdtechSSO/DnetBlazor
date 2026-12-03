@@ -111,6 +111,39 @@ public sealed class FormValidationPageTests
         Assert.Empty(pageErrors);
     }
 
+    [Fact]
+    public async Task Immediate_input_inside_an_edit_form_keeps_the_caret_at_the_edit()
+    {
+        if (!Enabled) return;
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
+        var page = await browser.NewPageAsync();
+        await BrowserReady.OpenAsync(page, $"{BaseUrl}/FormValidation");
+
+        var name = page.Locator("#validation-first-name");
+        await Assertions.Expect(name).ToHaveValueAsync("John");
+        await name.FocusAsync();
+        await name.EvaluateAsync("input => input.setSelectionRange(2, 2)");
+
+        await page.Keyboard.PressAsync("x");
+        await Assertions.Expect(name).ToHaveClassAsync(new Regex(@"\bmodified\b"));
+        await AssertCaretAsync(name, "Joxhn", 3);
+
+        await name.EvaluateAsync("input => input.setSelectionRange(2, 4)");
+        await page.Keyboard.PressAsync("y");
+        await AssertCaretAsync(name, "Joyn", 3);
+
+        await page.Keyboard.PressAsync("Backspace");
+        await AssertCaretAsync(name, "Jon", 2);
+    }
+
+    private static async Task AssertCaretAsync(ILocator input, string value, int caret)
+    {
+        await Assertions.Expect(input).ToHaveValueAsync(value);
+        Assert.Equal(new[] { caret, caret }, await input.EvaluateAsync<int[]>(
+            "input => [input.selectionStart, input.selectionEnd]"));
+    }
+
     private static Task ExpectRequiredErrorAsync(IPage page, string inputId) =>
         Assertions.Expect(page.Locator($"#{inputId}-help .validation-message"))
             .ToContainTextAsync(new Regex("required", RegexOptions.IgnoreCase));
