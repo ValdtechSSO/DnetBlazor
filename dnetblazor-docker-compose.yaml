@@ -1,5 +1,6 @@
 services:
   blazorclient:
+    restart: unless-stopped
     image: ${DNETBLAZOR_IMAGE:-ghcr.io/valdtechsso/dnetblazor:main}
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
